@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bazaar</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#6b7280;--line:#e5e7eb;--brand:#0f766e;--danger:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:20}
+  .bar{display:flex;gap:10px;align-items:center;padding:12px 16px;flex-wrap:wrap;max-width:1200px;margin:0 auto}
+  .logo{font-weight:800;color:var(--brand);font-size:18px;margin-right:auto}
+  #q{flex:1;min-width:180px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px}
+  .btn{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:10px;font-weight:600}
+  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .btn.ghost{border:0;background:transparent}
+  .btn:disabled{opacity:.5}
+  .toolbar{display:flex;gap:10px;align-items:center;max-width:1200px;margin:14px auto;padding:0 16px;flex-wrap:wrap}
+  .seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg button{border:0;background:none;padding:7px 14px;border-radius:8px;color:var(--muted);font-weight:600}
+  .seg button[aria-pressed="true"]{background:var(--brand);color:#fff}
+  select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 10px}
+  .grid{max-width:1200px;margin:0 auto;padding:0 16px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+  .card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .card:hover{border-color:var(--brand)}
+  .thumb{aspect-ratio:4/3;display:grid;place-items:center;font-size:44px;background-size:cover;background-position:center}
+  .body{padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+  .price{font-weight:800}
+  .title{font-weight:600;margin:0}
+  .meta,.hint{color:var(--muted);font-size:13px}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 0}
+  .overlay{position:fixed;inset:0;background:rgba(10,12,16,.55);display:none;justify-content:center;align-items:flex-start;padding:40px 12px;overflow:auto;z-index:50}
+  .overlay.open{display:flex}
+  .modal{background:var(--card);border-radius:16px;width:100%;max-width:620px;overflow:hidden;align-self:flex-start}
+  .mh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .mb{padding:16px;display:grid;gap:12px}
+  label{display:grid;gap:5px;font-weight:600;font-size:14px}
+  input,textarea,select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 10px;font-weight:400}
+  textarea{min-height:90px;resize:vertical}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.row2{grid-template-columns:1fr}}
+  .photos{display:flex;gap:8px;flex-wrap:wrap}
+  .pv{position:relative}
+  .pv img,.gal img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+  .gal img{width:64px;height:64px}
+  .pv button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:12px}
+  .bub{max-width:80%;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);margin:6px 0}
+  .bub.me{margin-left:auto;background:var(--brand);color:#fff;border-color:var(--brand)}
+  .bub small{display:block;opacity:.7}
+  .row{all:unset;box-sizing:border-box;display:block;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;background:var(--bg);cursor:pointer}
+  .thread{padding:14px;max-height:60vh;overflow:auto}
+  .err{color:var(--danger);font-size:13px;min-height:1em;margin:0}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="logo">Bazaar.</div>
+    <input id="q" type="search" placeholder="Search items or services…" aria-label="Search">
+    <span id="auth" style="display:flex;gap:8px;align-items:center"></span>
+    <button class="btn" id="msgsBtn">Messages</button>
+    <button class="btn primary" id="postBtn">+ Post a listing</button>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Listing type">
+      <button data-type="all" aria-pressed="true">All</button>
+      <button data-type="item" aria-pressed="false">Items</button>
+      <button data-type="service" aria-pressed="false">Services</button>
+    </div>
+    <select id="cat" aria-label="Category"></select>
+    <span class="hint" id="status"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<!-- Log in / sign up -->
+<div class="overlay" id="authOv" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width:420px">
+    <div class="mh"><strong id="authTitle">Log in to Bazaar</strong><button class="btn ghost" data-close aria-label="Close">✕</button></div>
+    <form class="mb" id="authForm">
+      <label id="unWrap">Username<input id="username" maxlength="20" placeholder="3-20 letters, numbers or _"></label>
+      <label>Email<input id="email" type="email" autocomplete="email" required></label>
+      <label>Password<input id="password" type="password" minlength="8" autocomplete="current-password" required></label>
+      <p class="err" id="authErr"></p>
+      <button class="btn primary" type="submit" id="authSubmit">Log in</button>
+      <button class="btn" type="button" id="googleBtn">Continue with Google</button>
+      <p class="hint" style="text-align:center;margin:0"><button class="btn ghost" type="button" id="authSwitch">New here? Create an account</button></p>
+    </form>
+  </div>
+</div>
+
+<!-- Post / edit listing -->
+<div class="overlay" id="postOv" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="mh"><strong id="postTitle">Post a listing</strong><button class="btn ghost" data-close aria-label="Close">✕</button></div>
+    <form class="mb" id="postForm">
+      <div class="seg" style="justify-self:start">
+        <button type="button" id="kItem" data-kind="item" aria-pressed="true">Item</button>
+        <button type="button" id="kService" data-kind="service" aria-pressed="false">Service</button>
+      </div>
+      <label>Title<input id="pTitle" required maxlength="80"></label>
+      <div class="row2">
+        <label>Category<select id="pCat"></select></label>
+        <label>Price (PHP)<input id="pPrice" type="number" min="0" step="1" required></label>
+      </div>
+      <label>Location<input id="pLoc" required maxlength="60"></label>
+      <label>Description<textarea id="pDesc" required maxlength="800"></textarea></label>
+      <label>Photos (up to 8, 3 MB each; the first is the cover)<input id="pPhotos" type="file" accept="image/*" multiple></label>
+      <div class="photos" id="pPreview"></div>
+      <p class="err" id="postErr"></p>
+      <button class="btn primary" type="submit" id="postSubmit">Publish listing</button>
+    </form>
+  </div>
+</div>
+
+<!-- Listing details -->
+<div class="overlay" id="detailOv" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="mh"><strong>Listing</strong><button class="btn ghost" data-close aria-label="Close">✕</button></div>
+    <div class="mb" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- Messages -->
+<div class="overlay" id="msgOv" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="mh">
+      <span style="display:flex;gap:8px;align-items:center"><button class="btn ghost" id="msgBack" style="display:none" aria-label="Back to inbox">←</button><strong id="msgTitle">Messages</strong></span>
+      <button class="btn ghost" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="thread" id="msgBody"></div>
+    <form id="msgForm" style="display:none;grid-template-columns:1fr auto;gap:8px;padding:12px;border-top:1px solid var(--line)">
+      <input id="msgIn" maxlength="500" placeholder="Write a message…" required>
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://odugpvnshsztbwtnxynq.supabase.co";
+const SUPABASE_KEY = "sb_publishable_AIXQFMxjcj1OKYC89KpOKw_LW-2egbO";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const CATS = {
+  item:    ["Electronics","Furniture","Fashion","Home & Garden","Vehicles","Books & Media","Sports","Collectibles"],
+  service: ["Design & Creative","Tutoring","Home Repair","Cleaning","Delivery & Moving","Tech Support","Photography","Events & Catering","Sports"]
+};
+
+const S = { user:null, type:"all", cat:"All", q:"", kind:"item", listings:[], editId:null, photos:[], msgView:null, authMode:"login" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const peso = n => "₱" + Number(n).toLocaleString("en-PH");
+const name = () => S.user?.user_metadata?.username || S.user?.email || "You";
+
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+}
+function closeAll(){ document.querySelectorAll(".overlay.open").forEach(o => o.classList.remove("open")); }
+
+// ---------- Accounts ----------
+function renderAuth(){
+  $("auth").innerHTML = S.user
+    ? `<span class="meta">${esc(name())}</span><button class="btn ghost" id="logoutBtn">Log out</button>`
+    : `<button class="btn" id="loginBtn">Log in</button><button class="btn" id="signupBtn">Sign up</button>`;
+}
+function openAuth(mode){
+  S.authMode = mode;
+  $("authTitle").textContent = mode === "signup" ? "Create your account" : "Log in to Bazaar";
+  $("unWrap").style.display = mode === "signup" ? "grid" : "none";
+  $("authSubmit").textContent = mode === "signup" ? "Sign up" : "Log in";
+  $("authSwitch").textContent = mode === "signup" ? "Already have an account? Log in" : "New here? Create an account";
+  $("password").setAttribute("autocomplete", mode === "signup" ? "new-password" : "current-password");
+  $("authErr").textContent = "";
+  closeAll(); $("authOv").classList.add("open");
+}
+$("authForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("email").value.trim(), password = $("password").value, username = $("username").value.trim();
+  if(S.authMode === "signup" && !/^[a-zA-Z0-9_]{3,20}$/.test(username)) return $("authErr").textContent = "Username must be 3-20 letters, numbers or _.";
+  $("authErr").textContent = "";
+  const res = S.authMode === "signup"
+    ? await sb.auth.signUp({ email, password, options: { data: { username } } })
+    : await sb.auth.signInWithPassword({ email, password });
+  if(res.error) return $("authErr").textContent = res.error.message;
+  if(S.authMode === "signup" && !res.data.session){
+    $("authErr").textContent = "Check your email to confirm your account, then log in.";
+    return;
+  }
+  closeAll(); toast("Welcome, " + (S.user?.user_metadata?.username || "to Bazaar") + "!");
+});
+async function googleLogin(){
+  const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.href.split("#")[0] } });
+  if(error) $("authErr").textContent = error.message;
+}
+async function logout(){ await sb.auth.signOut(); S.msgView = null; toast("Logged out"); }
+
+// ---------- Listings ----------
+function fillCatFilter(){
+  const pool = S.type === "all" ? [...CATS.item, ...CATS.service] : CATS[S.type];
+  if(!pool.includes(S.cat)) S.cat = "All";
+  $("cat").innerHTML = ["All", ...pool].map(c => `<option${c === S.cat ? " selected" : ""}>${esc(c)}</option>`).join("");
+}
+async function loadListings(){
+  $("status").textContent = "Loading…";
+  let q = sb.from("listings").select("*").order("created_at", { ascending: false }).limit(200);
+  if(S.type !== "all") q = q.eq("kind", S.type);
+  if(S.cat !== "All") q = q.eq("category", S.cat);
+  const { data, error } = await q;
+  if(error){ $("status").textContent = "Couldn't load listings: " + error.message; return; }
+  S.listings = data || [];
+  renderGrid();
+}
+function renderGrid(){
+  const q = S.q.trim().toLowerCase();
+  const items = S.listings.filter(l => !q || `${l.title} ${l.category} ${l.location||""} ${l.seller_name||""}`.toLowerCase().includes(q));
+  $("status").textContent = items.length + (items.length === 1 ? " listing" : " listings");
+  $("grid").innerHTML = items.length
+    ? items.map(l => {
+        const cover = (l.photos || [])[0];
+        return `<button class="card" data-open="${esc(l.id)}">
+          <div class="thumb" style="${cover ? `background-image:url('${esc(cover)}')` : "background:#eef2f7"}">${cover ? "" : (l.kind === "service" ? "🛠️" : "🏷️")}</div>
+          <div class="body">
+            <div class="price">${peso(l.price)}${l.kind === "service" ? ' <span class="meta" style="font-weight:400">· from</span>' : ""}</div>
+            <h3 class="title">${esc(l.title)}</h3>
+            <div class="meta">${esc(l.category)} · ${esc(l.location || "")}</div>
+            <div class="meta">${esc(l.seller_name || "Seller")}</div>
+          </div></button>`;
+      }).join("")
+    : `<p class="empty">No listings match yet. Be the first to post one.</p>`;
+}
+function openDetail(id){
+  const l = S.listings.find(x => x.id === id); if(!l) return;
+  const own = S.user && l.seller_id === S.user.id;
+  const photos = l.photos || [];
+  const cover = photos[0];
+  const gallery = photos.length > 1 ? `<div class="photos gal">${photos.map(p => `<img src="${esc(p)}" alt="">`).join("")}</div>` : "";
+  $("detailBody").innerHTML = `
+    <div class="thumb" style="aspect-ratio:4/3;border-radius:12px;${cover ? `background-image:url('${esc(cover)}')` : "background:#eef2f7"}">${cover ? "" : "🏷️"}</div>
+    ${gallery}
+    <div class="meta">${l.kind === "service" ? "Service" : "Item"} · ${esc(l.category)} · ${esc(l.location || "")}</div>
+    <h2 style="margin:0">${esc(l.title)}</h2>
+    <div class="price" style="font-size:22px">${peso(l.price)} <span class="meta">${l.kind === "service" ? "starting price" : "asking price"}</span></div>
+    <div class="meta">Seller: ${esc(l.seller_name || "Seller")}</div>
+    <p style="white-space:pre-line;margin:0">${esc(l.description || "")}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${own
+        ? `<button class="btn" data-edit="${esc(l.id)}">Edit listing</button><button class="btn" data-del="${esc(l.id)}" style="color:var(--danger)">Remove listing</button>`
+        : `<button class="btn primary" data-msg="${esc(l.id)}">${l.kind === "service" ? "Request a quote" : "Message seller"}</button>`}
+    </div>`;
+  $("detailOv").classList.add("open");
+}
+async function removeListing(id){
+  const { error } = await sb.from("listings").delete().eq("id", id);
+  if(error) return toast("Couldn't remove: " + error.message);
+  closeAll(); toast("Listing removed"); loadListings();
+}
+
+// ---------- Post / edit ----------
+function setKind(k){
+  S.kind = k;
+  $("kItem").setAttribute("aria-pressed", k === "item");
+  $("kService").setAttribute("aria-pressed", k === "service");
+  $("pCat").innerHTML = CATS[k].map(c => `<option>${esc(c)}</option>`).join("");
+  $("pPrice").placeholder = k === "service" ? "Starting price" : "Asking price";
+}
+function openPost(){
+  if(!S.user) return openAuth("login");
+  S.editId = null;
+  $("postTitle").textContent = "Post a listing";
+  $("postSubmit").textContent = "Publish listing";
+  $("postForm").reset();
+  S.photos = [];
+  setKind("item"); renderPreview();
+  $("postErr").textContent = "";
+  closeAll(); $("postOv").classList.add("open");
+}
+function openEdit(id){
+  const l = S.listings.find(x => x.id === id); if(!l) return;
+  S.editId = id;
+  $("postTitle").textContent = "Edit listing";
+  $("postSubmit").textContent = "Save changes";
+  setKind(l.kind);
+  $("pTitle").value = l.title; $("pCat").value = l.category; $("pPrice").value = l.price;
+  $("pLoc").value = l.location || ""; $("pDesc").value = l.description || "";
+  S.photos = (l.photos || []).map(src => ({ src }));
+  renderPreview();
+  $("postErr").textContent = "";
+  closeAll(); $("postOv").classList.add("open");
+}
+function renderPreview(){
+  $("pPreview").innerHTML = S.photos.map((p, i) =>
+    `<div class="pv"><img src="${esc(p.src)}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("");
+}
+$("pPhotos").addEventListener("change", e => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  for(const f of files){
+    if(S.photos.length >= 8){ toast("You can add up to 8 photos"); break; }
+    if(!f.type.startsWith("image/")) continue;
+    if(f.size > 3 * 1024 * 1024){ toast(f.name + " is over 3 MB and was skipped"); continue; }
+    S.photos.push({ file: f, src: URL.createObjectURL(f) });
+  }
+  renderPreview();
+});
+$("postForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("postSubmit"); btn.disabled = true; $("postErr").textContent = "";
+  try{
+    // Keep photo order: already-saved URLs stay as they are, new files are uploaded
+    const urls = [];
+    for(const p of S.photos){
+      if(!p.file){ urls.push(p.src); continue; }
+      const path = `${S.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${p.file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const up = await sb.storage.from("listing-photos").upload(path, p.file, { contentType: p.file.type });
+      if(up.error) throw up.error;
+      urls.push(sb.storage.from("listing-photos").getPublicUrl(path).data.publicUrl);
+    }
+    const row = {
+      kind: S.kind,
+      category: $("pCat").value,
+      title: $("pTitle").value.trim(),
+      price: Math.round(+$("pPrice").value || 0),
+      location: $("pLoc").value.trim(),
+      description: $("pDesc").value.trim(),
+      seller_name: name(),
+      photos: urls
+    };
+    const res = S.editId
+      ? await sb.from("listings").update(row).eq("id", S.editId)
+      : await sb.from("listings").insert({ ...row, seller_id: S.user.id });
+    if(res.error) throw res.error;
+    closeAll();
+    toast(S.editId ? "Listing updated" : "Listing published");
+    loadListings();
+  }catch(err){
+    $("postErr").textContent = "Couldn't save: " + err.message;
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ---------- Messages ----------
+function openThread(listingId, buyerId){
+  S.msgView = { listingId, buyerId };
+  closeAll(); $("msgOv").classList.add("open");
+  renderMessages();
+}
+async function renderMessages(){
+  const body = $("msgBody"), form = $("msgForm"), back = $("msgBack");
+  if(!S.user){ body.innerHTML = '<p class="hint">Log in to see your messages.</p>'; form.style.display = "none"; return; }
+  if(!S.msgView){
+    // Inbox: one row per listing and buyer, showing the latest message
+    $("msgTitle").textContent = "Messages";
+    back.style.display = "none"; form.style.display = "none";
+    const { data, error } = await sb.from("messages").select("*, listings(title, seller_id, seller_name)").order("created_at", { ascending: false });
+    if(error){ body.innerHTML = `<p class="hint">${esc(error.message)}</p>`; return; }
+    const latest = new Map();
+    for(const m of data || []){ const k = m.listing_id + "|" + m.buyer_id; if(!latest.has(k)) latest.set(k, m); }
+    body.innerHTML = latest.size
+      ? [...latest.values()].map(m => `<button class="row" data-thread="${esc(m.listing_id)}" data-buyer="${esc(m.buyer_id)}">
+          <strong>${esc(m.listings?.title || "Listing")}</strong>
+          <div class="meta">${esc(m.sender_name || "Someone")}: ${esc(m.body).slice(0, 80)}</div></button>`).join("")
+      : '<p class="hint">No conversations yet. Open a listing and tap "Message seller".</p>';
+    return;
+  }
+  // Thread view
+  $("msgTitle").textContent = "Conversation";
+  back.style.display = "inline-block"; form.style.display = "grid";
+  const { data, error } = await sb.from("messages").select("*")
+    .eq("listing_id", S.msgView.listingId).eq("buyer_id", S.msgView.buyerId).order("created_at");
+  if(error){ body.innerHTML = `<p class="hint">${esc(error.message)}</p>`; return; }
+  body.innerHTML = (data || []).length
+    ? data.map(m => `<div class="bub ${m.sender_id === S.user.id ? "me" : ""}"><small>${esc(m.sender_name || "")}</small>${esc(m.body)}</div>`).join("")
+    : '<p class="hint">Say hello to start the conversation.</p>';
+  body.scrollTop = body.scrollHeight;
+}
+$("msgForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = $("msgIn").value.trim();
+  if(!text || !S.msgView) return;
+  $("msgIn").value = "";
+  const { error } = await sb.from("messages").insert({
+    listing_id: S.msgView.listingId, buyer_id: S.msgView.buyerId,
+    sender_id: S.user.id, sender_name: name(), body: text
+  });
+  if(error) toast("Couldn't send: " + error.message);
+  renderMessages();
+});
+setInterval(() => { if($("msgOv").classList.contains("open")) renderMessages(); }, 6000);
+
+// ---------- Events ----------
+document.addEventListener("click", e => {
+  const hit = sel => e.target.closest(sel);
+  if(hit("#loginBtn")) return openAuth("login");
+  if(hit("#signupBtn")) return openAuth("signup");
+  if(hit("#logoutBtn")) return logout();
+  if(hit("#authSwitch")) return openAuth(S.authMode === "login" ? "signup" : "login");
+  if(hit("#googleBtn")) return googleLogin();
+  if(hit("[data-close]") || e.target.classList.contains("overlay")) return closeAll();
+  const type = hit("[data-type]");
+  if(type){
+    S.type = type.dataset.type;
+    document.querySelectorAll("[data-type]").forEach(b => b.setAttribute("aria-pressed", String(b === type)));
+    fillCatFilter(); loadListings(); return;
+  }
+  const kind = hit("[data-kind]");
+  if(kind) return setKind(kind.dataset.kind);
+  const rm = hit("[data-rm]");
+  if(rm){ S.photos.splice(+rm.dataset.rm, 1); renderPreview(); return; }
+  const open = hit("[data-open]");
+  if(open) return openDetail(open.dataset.open);
+  const msg = hit("[data-msg]");
+  if(msg){ if(!S.user) return openAuth("login"); return openThread(msg.dataset.msg, S.user.id); }
+  const ed = hit("[data-edit]");
+  if(ed) return openEdit(ed.dataset.edit);
+  const del = hit("[data-del]");
+  if(del) return removeListing(del.dataset.del);
+  const th = hit("[data-thread]");
+  if(th) return openThread(th.dataset.thread, th.dataset.buyer);
+});
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeAll(); });
+
+$("q").addEventListener("input", e => { S.q = e.target.value; renderGrid(); });
+$("cat").addEventListener("change", e => { S.cat = e.target.value; loadListings(); });
+$("postBtn").addEventListener("click", openPost);
+$("msgsBtn").addEventListener("click", () => {
+  if(!S.user) return openAuth("login");
+  S.msgView = null; closeAll(); $("msgOv").classList.add("open"); renderMessages();
+});
+$("msgBack").addEventListener("click", () => { S.msgView = null; renderMessages(); });
+
+// ---------- Start ----------
+sb.auth.onAuthStateChange((_event, session) => {
+  S.user = session?.user || null;
+  renderAuth();
+});
+fillCatFilter();
+loadListings();
+</script>
+</body>
+</html>
